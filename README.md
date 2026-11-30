@@ -3,7 +3,9 @@
 MIPS 어셈블리어로 구현한 SSD **FTL(Flash Translation Layer)** 시뮬레이터입니다.
 LBA→PBA 매핑, out-of-place write, block 단위 GC와 VALID page migration이 실제로 어떻게 움직이는지 MARS에서 단계별로 확인할 수 있습니다.
 
-`MIPS32` · `MARS 4.5` · 컴퓨터구조 과제 (2026-1)
+MIPS 어셈블리를 익히면서 SSD 내부에서 FTL이 하는 일을 직접 구현해 보려고 고른 주제입니다.
+
+`MIPS32` · `MARS 4.5`
 
 ![FTL 동작 개요](docs/ftl_overview.png)
 
