@@ -23,7 +23,7 @@ LBA→PBA 매핑, out-of-place write, block 단위 GC와 VALID page migration이
 | page 상태 | `FREE(0)` · `VALID(1)` · `INVALID(2)` |
 | Write | 항상 새 FREE PBA에 쓰고 기존 PBA는 INVALID로 바꿉니다(out-of-place update). FREE PBA가 없으면 기존 mapping을 유지한 채 실패합니다. |
 | Read | 전체 PBA를 뒤지지 않고 mapping table(`lba_map`)만 조회합니다. |
-| GC | INVALID가 가장 많은 block을 victim으로 고릅니다. 그 안의 VALID page를 victim 밖 FREE PBA로 옮기고 mapping을 갱신한 뒤, block 전체를 erase합니다. |
+| GC | INVALID page가 가장 많은 block(victim)을 고릅니다. 그 안의 VALID page를 다른 block의 FREE page로 옮겨 mapping을 갱신한 뒤, block 전체를 erase합니다. |
 | Trace | `WRITE` · `READ` · `MIGRATE` · `GC` · `RESET` 이벤트를 순서대로 기록합니다. |
 
 ## 실행 방법
@@ -71,7 +71,7 @@ LBA→PBA 매핑, out-of-place write, block 단위 GC와 VALID page migration이
 1 | READ  | LBA 2 | PBA 0 | DATA 100
 2 | WRITE | LBA 1 | PBA 1 | DATA 200
 3 | WRITE | LBA 2 | PBA 2 | DATA 500       ← PBA 0은 INVALID
-4 | MIGRATE | LBA 1 | PBA 1 -> PBA 3       ← victim 밖으로 이동
+4 | MIGRATE | LBA 1 | PBA 1 -> PBA 3       ← 다른 block으로 이동
 5 | GC    | Freed pages: 1
 6 | READ  | LBA 1 | PBA 3 | DATA 200       ← migration 후에도 같은 data
 ```
@@ -113,9 +113,9 @@ flowchart TD
 
 ## 구현 포인트
 
-- **GC는 실패해도 상태를 건드리지 않습니다.** victim 안의 VALID page 수와 victim 밖의 FREE page 수를 먼저 셉니다. 옮길 공간이 부족하면 아무것도 바꾸지 않고 중단합니다.
-- **migration 목적지는 반드시 victim block 밖입니다.** victim 안에서 고르면 erase할 때 복사한 data도 함께 지워지기 때문입니다.
-- **victim이 동률이면 먼저 찾은 block을 유지합니다.** INVALID 수가 더 클 때만 victim을 바꿉니다.
+- **옮길 자리가 부족하면 GC를 시작하지 않습니다.** victim block의 VALID page 수와 다른 block의 FREE page 수를 먼저 비교합니다. 자리가 모자라면 아무 상태도 바꾸지 않고 멈춥니다.
+- **VALID page는 다른 block으로 옮깁니다.** 같은 block 안의 빈 page로 옮기면, 곧이어 그 block을 erase할 때 옮긴 data까지 지워지기 때문입니다.
+- **INVALID page 수가 같은 block이 여러 개면 먼저 찾은 block을 victim으로 고릅니다.** 개수가 더 많을 때만 victim을 바꾸기 때문입니다.
 - **MIPS로 직접 처리한 부분**
   - 배열 접근은 `base + index × 4`로 주소를 계산한 뒤 load/store합니다.
   - `jal`을 다시 호출하는 함수는 `$ra`를 stack에 저장했다가 복구합니다.
